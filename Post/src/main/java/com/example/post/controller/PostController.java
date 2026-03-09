@@ -1,7 +1,12 @@
 package com.example.post.controller;
 
+import com.example.post.helper.PageResponse;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.example.post.helper.ApiResponse;
@@ -23,9 +28,11 @@ public class PostController {
     }
 
     @GetMapping("/posts")
-    public ResponseEntity<ApiResponse<List<PostResponseDTO>>> getPosts() {
-        List<PostResponseDTO> posts = this.postService.fetchPosts();
-        return ApiResponse.success(posts);
+    public ResponseEntity<?> getPosts(
+            Pageable pageable) {
+
+        Page<PostResponseDTO> posts = this.postService.fetchPosts(pageable);
+        return ApiResponse.success(PageResponse.from(posts));
     }
 
     @GetMapping("/posts/{id}")

@@ -11,6 +11,7 @@
 
 package com.example.post.model;
 
+import com.example.post.helper.SecurityUtil;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
@@ -58,4 +59,15 @@ public class Post {
             inverseJoinColumns = @JoinColumn(name = "tag_id")
     )
     private List<Tag> tags;
+
+    @PrePersist
+    public void beforeCreate() {
+        this.createdAt = Instant.now();
+        this.setUpdatedAt(Instant.now());
+
+        User u = new User();
+        Long userId = Long.valueOf(SecurityUtil.getCurrentIdLogin().get());
+        u.setId(userId);
+        this.user = u;
+    }
 }

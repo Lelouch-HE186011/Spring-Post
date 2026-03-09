@@ -1,6 +1,8 @@
 package com.example.post.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import com.example.post.helper.exception.ResourceNotFoundException;
 import com.example.post.model.Post;
@@ -54,9 +56,9 @@ public class PostService {
         return this.convertPostToDTO(postInDB);
     }
 
-    public List<PostResponseDTO> fetchPosts() {
-        List<Post> posts = this.postRepository.findAll();
-        return posts.stream().map(post -> this.convertPostToDTO(post)).collect(Collectors.toList());
+    public Page<PostResponseDTO> fetchPosts(Pageable pageable) {
+
+        return this.postRepository.findAll(pageable).map(post -> this.convertPostToDTO(post));
     }
 
     public PostResponseDTO updatePostById(Long id, PostRequestDTO postDTO) {

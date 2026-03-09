@@ -13,6 +13,7 @@ package com.example.post.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.example.post.helper.ApiResponse;
@@ -21,7 +22,9 @@ import com.example.post.model.dto.UserRequestDTO;
 import com.example.post.model.dto.UserResponseDTO;
 import com.example.post.service.UserService;
 
+import java.awt.print.Pageable;
 import java.util.List;
+
 
 @RestController
 @RequiredArgsConstructor
@@ -37,7 +40,10 @@ public class UserController {
     }
 
     @GetMapping("/users")
-    public ResponseEntity<ApiResponse<List<UserResponseDTO>>> getAllUsers(@RequestParam(required = false) String role) {
+    public ResponseEntity<ApiResponse<List<UserResponseDTO>>> getAllUsers(
+            @RequestParam(required = false) String role
+    ) {
+
         List<UserResponseDTO> users = null;
         if(role != null) {
             users = this.userService.fetchUsersWithRole(role);
