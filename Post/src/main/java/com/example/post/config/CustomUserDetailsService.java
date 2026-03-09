@@ -28,7 +28,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         }
 
         return new User(myUser.getEmail(), myUser.getPassword(),
-                Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + myUser.getRole())));
+                Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + myUser.getRole().getName())));
 
     }
 

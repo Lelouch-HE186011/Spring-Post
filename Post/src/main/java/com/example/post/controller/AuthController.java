@@ -14,13 +14,13 @@ package com.example.post.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import com.example.post.config.JWTConfig;
+import com.example.post.config.JWTService;
 import com.example.post.helper.ApiResponse;
 import com.example.post.model.dto.LoginRequestDTO;
 import com.example.post.model.dto.LoginResponseDTO;
@@ -29,8 +29,8 @@ import com.example.post.model.dto.LoginResponseDTO;
 @RequiredArgsConstructor
 public class AuthController {
 
-    private final JWTConfig jwtConfig;
-    private final DaoAuthenticationProvider authenticationManager;
+    private final JWTService jwtService;
+    private final AuthenticationManager authenticationManager;
 
 	@PostMapping("/auth/login")
 	public ResponseEntity<?> postLogin(@Valid @RequestBody LoginRequestDTO dto) {
@@ -39,11 +39,11 @@ public class AuthController {
 
         Authentication authentication = authenticationManager.authenticate(authToken);
 
-        String accessToken = this.jwtConfig.createAccessToken(authentication);
+        String accessToken = this.jwtService.createAccessToken(authentication);
 
         LoginResponseDTO res = new LoginResponseDTO();
         res.setAccessToken(accessToken);
-        res.setUser(new LoginResponseDTO.UserLogin(authentication.getName(),"Bị Sai"));
+        res.setUser(new LoginResponseDTO.UserLogin(authentication.getName(),this.jwtService.getScope(authentication)));
 
         return ApiResponse.success(res);
 	}

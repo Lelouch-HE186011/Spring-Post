@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-public class JWTConfig {
+public class JWTService {
 
     public static final MacAlgorithm JWT_ALGORITHM = MacAlgorithm.HS256;
 
@@ -26,14 +26,24 @@ public class JWTConfig {
     @Value("${minh.jwt.access-token-validity-in-seconds}")
     private Long accessTokenExpiration;
 
+    public String getScope(Authentication authentication) {
+        if(authentication!=null) {
+            String scope = authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .filter(a -> a.startsWith("ROLE_"))
+                    .collect(Collectors.joining(" "));
+            return scope;
+        }
+
+        return "UNKNOWN";
+    }
+
     public String createAccessToken(Authentication authentication) {
         Instant now = Instant.now();
         Instant validity = now.plus(this.accessTokenExpiration, ChronoUnit.SECONDS);
 
         // ghép các quyền thành 1 string: "ROLE_USER ROLE_ADMIN"
-        String scope = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.joining(" "));
+        String scope = this.getScope(authentication);
 
         // @formatter:off
         JwtClaimsSet claims = JwtClaimsSet.builder()
