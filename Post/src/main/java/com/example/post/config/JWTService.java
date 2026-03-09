@@ -1,5 +1,11 @@
 package com.example.post.config;
 
+import com.example.post.helper.exception.ResourceNotFoundException;
+import com.example.post.model.RefreshToken;
+import com.example.post.model.User;
+import com.example.post.model.dto.ExchangeTokenResponse;
+import com.example.post.model.dto.LoginResponseDTO;
+import com.example.post.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -11,8 +17,10 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.util.stream.Collectors;
 
 @Service
@@ -23,8 +31,13 @@ public class JWTService {
 
     private final JwtEncoder jwtEncoder;
 
+    private final RefreshTokenService refreshTokenService;
+
     @Value("${minh.jwt.access-token-validity-in-seconds}")
     private Long accessTokenExpiration;
+
+    @Value("${minh.jwt.refresh-token-validity-in-seconds}")
+    private Long refreshTokenExpiration;
 
     public String getScope(Authentication authentication) {
         if(authentication!=null) {
@@ -38,7 +51,7 @@ public class JWTService {
         return "UNKNOWN";
     }
 
-    public String createAccessToken(Authentication authentication) {
+    public String createAccessToken(Authentication authentication, Long userId) {
         Instant now = Instant.now();
         Instant validity = now.plus(this.accessTokenExpiration, ChronoUnit.SECONDS);
 
@@ -50,6 +63,7 @@ public class JWTService {
                 .issuedAt(now)
                 .expiresAt(validity)
                 .subject(authentication.getName())
+                .claim("id", userId)
                 .claim("scope",scope)
                 .build();
 
@@ -57,5 +71,65 @@ public class JWTService {
         return this.jwtEncoder.encode(JwtEncoderParameters.from(jwsHeader, claims)).getTokenValue();
 
     }
+
+    public String generateSecureToken() {
+        byte[] randomBytes = new byte[64]; // 512 bits
+        SecureRandom secureRandom = new SecureRandom();
+        secureRandom.nextBytes(randomBytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+    }
+
+    public String createRefreshToken(User user) {
+        Instant now = Instant.now();
+        Instant validity = now.plus(this.refreshTokenExpiration, ChronoUnit.SECONDS);
+        String token = this.generateSecureToken();
+        RefreshToken rf = new RefreshToken();
+        rf.setCreatedAt(now);
+        rf.setExpiredAt(validity);
+        rf.setToken(token);
+        rf.setUser(user);
+        this.refreshTokenService.createRefreshToken(rf);
+        return token;
+
+    }
+
+    public ExchangeTokenResponse handleExchangeToken(String inputToken) {
+        RefreshToken currentRefreshToken = this.refreshTokenService.findByToken(inputToken);
+
+        Instant now = Instant.now();
+        if(now.isAfter(currentRefreshToken.getExpiredAt())) {
+            throw new ResourceNotFoundException("Refresh token đã hết hạn");
+        }
+
+        User currentUser = currentRefreshToken.getUser();
+        String newRefreshToken = this.createRefreshToken(currentUser);
+        Instant validity = now.plus(this.accessTokenExpiration, ChronoUnit.SECONDS);
+
+        String scope = "ROLE_" + currentUser.getRole().getName();
+
+        // @formatter:off
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuedAt(now)
+                .expiresAt(validity)
+                .subject(currentUser.getEmail())
+                .claim("id", currentUser.getId())
+                .claim("scope",scope)
+                .build();
+        JwsHeader jwsHeader = JwsHeader.with(JWT_ALGORITHM).build();
+
+        String accessToken = this.jwtEncoder.encode(JwtEncoderParameters.from(jwsHeader, claims)).getTokenValue();
+
+        // @formatter:on
+
+        ExchangeTokenResponse exToken = new ExchangeTokenResponse();
+        exToken.setAccessToken(accessToken);
+        exToken.setRefreshToken(newRefreshToken);
+        exToken.setUser(new LoginResponseDTO.UserLogin(currentUser.getId(), currentUser.getEmail(), scope));
+
+        this.refreshTokenService.deleteById(currentRefreshToken.getId());
+
+        return exToken;
+    }
+
 
 }

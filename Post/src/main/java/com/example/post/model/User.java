@@ -53,4 +53,7 @@ public class User {
 
     @OneToMany(mappedBy = "user")
     private List<Post> posts;
+
+    @OneToMany(mappedBy = "user")
+    private List<RefreshToken> refreshTokens;
 }
